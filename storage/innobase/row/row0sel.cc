@@ -5342,6 +5342,49 @@ rec_loop:
   }
 #endif /* UNIV_DEBUG */
 
+  //
+  if (index != clust_index && index->table->enable_TTL) {
+    prebuilt->need_to_access_clustered = true;
+  }
+   // 增加TTL的可见性判断,ttl列名应为保留列名
+  if (index == clust_index && index->table->enable_TTL) {
+    auto ttlName = index->table->ttlColName;
+    dict_col_t* col = index->table->get_col_by_name(ttlName.c_str());
+    if (col != NULL) {
+
+      ulint nth_col = dict_col_get_clust_pos(col, index);
+      ulint len;
+
+      mem_heap_t *heap = nullptr;
+      ulint offsets_[1 + REC_OFFS_HEADER_SIZE];
+      ulint *offsets;
+
+      rec_offs_init(offsets_);
+
+      offsets = rec_get_offsets(rec, index, offsets_, ULINT_UNDEFINED,
+                              UT_LOCATION_HERE, &heap);
+
+      const byte* field = rec_get_nth_field(index, rec, offsets, nth_col, &len); // 获取字段指针和长度
+      time_t row_time = mach_read_from_4(field);
+      time_t current_time = time(nullptr);
+      
+      if (difftime(current_time, row_time) > index->table->dwTTL) {
+        const page_t *page = page_align(rec); 
+        space_id_t space_id = page_get_space_id(page);
+        page_no_t page_no = page_get_page_no(page);
+        const page_id_t page_id(space_id, page_no);
+        locksys::Shard_latch_guard guard{UT_LOCATION_HERE, page_id};
+        auto lockFlag =
+            lock_rec_has_expl(LOCK_S | LOCK_REC_NOT_GAP, page_id, page_rec_get_heap_no(rec), trx);
+
+        if(lockFlag == nullptr){
+          goto next_rec; // 不可见
+        }
+      }
+    }
+  }
+
+
   /* NOTE that at this point rec can be an old version of a clustered
   index record built for a consistent read. We cannot assume after this
   point that rec is on a buffer pool page. Functions like
@@ -5440,6 +5483,43 @@ rec_loop:
       default:
         vrow = nullptr;
         goto lock_wait_or_error;
+    }
+
+    // ttl, second index
+    if (clust_index->table->enable_TTL) {
+      auto ttlName = clust_index->table->ttlColName;
+      dict_col_t* col = clust_index->table->get_col_by_name(ttlName.c_str());
+      if (col != NULL) {
+
+        ulint nth_col = dict_col_get_clust_pos(col, clust_index);
+        ulint len;
+
+        mem_heap_t *heap = nullptr;
+        ulint offsets_[1 + REC_OFFS_HEADER_SIZE];
+        ulint *offsets;
+
+        rec_offs_init(offsets_);
+
+        offsets = rec_get_offsets(clust_rec, clust_index, offsets_, ULINT_UNDEFINED,
+                                UT_LOCATION_HERE, &heap);
+
+        const byte* field = rec_get_nth_field(clust_index, clust_rec, offsets, nth_col, &len); // 获取字段指针和长度
+        time_t row_time = mach_read_from_4(field);
+        time_t current_time = time(nullptr);
+        
+        if (difftime(current_time, row_time) > clust_index->table->dwTTL) {
+          const page_t *page = page_align(clust_rec); 
+          space_id_t space_id = page_get_space_id(page);
+          page_no_t page_no = page_get_page_no(page);
+          const page_id_t page_id(space_id, page_no);
+          locksys::Shard_latch_guard guard{UT_LOCATION_HERE, page_id};
+          auto lockFlag =
+            lock_rec_has_expl(LOCK_S | LOCK_REC_NOT_GAP, page_id, page_rec_get_heap_no(clust_rec), trx);
+          if(lockFlag == nullptr) {
+            goto next_rec; // 不可见 
+          }
+        }
+      }
     }
 
     if (rec_get_deleted_flag(clust_rec, comp)) {

@@ -951,6 +951,16 @@ bool lock_check_trx_id_sanity(trx_id_t trx_id, const rec_t *rec,
 bool lock_validate();
 #endif /* UNIV_DEBUG */
 
+
+/*
+static const lock_t *lock_rec_has_expl(ulint precise_mode,
+                                       const buf_block_t *block,
+                                       ulint heap_no, const trx_t *trx);*/
+
+extern const lock_t *lock_rec_has_expl(ulint precise_mode,
+                                       page_id_t page_id,
+                                       ulint heap_no, const trx_t *trx);
+
 /**
 Allocate cached locks for the transaction.
 @param trx              allocate cached record locks for this transaction */

@@ -4123,6 +4123,7 @@ bool handler::is_ignorable_error(int error) {
     case 0:
     // Dup key errors may be explicitly ignored.
     case HA_ERR_FOUND_DUPP_KEY:
+    case HA_ERR_FOUND_DUPP_TTL_KEY:
     case HA_ERR_FOUND_DUPP_UNIQUE:
     // Foreign key constraint violations are ignorable.
     case HA_ERR_ROW_IS_REFERENCED:
@@ -4600,7 +4601,8 @@ uint handler::get_dup_key(int error) {
   DBUG_TRACE;
   table->file->errkey = (uint)-1;
   if (error == HA_ERR_FOUND_DUPP_KEY || error == HA_ERR_FOUND_DUPP_UNIQUE ||
-      error == HA_ERR_NULL_IN_SPATIAL || error == HA_ERR_DROP_INDEX_FK)
+      error == HA_ERR_NULL_IN_SPATIAL || error == HA_ERR_DROP_INDEX_FK ||
+      error == HA_ERR_FOUND_DUPP_TTL_KEY)
     table->file->info(HA_STATUS_ERRKEY | HA_STATUS_NO_LOCK);
   return table->file->errkey;
 }

@@ -776,6 +776,9 @@ static srv_sys_t *srv_sys = nullptr;
 /** Event to signal the monitor thread. */
 os_event_t srv_monitor_event;
 
+/* Event to signal the ttl thread*/
+os_event_t srv_ttl_event;
+
 /** Event to signal the error thread */
 os_event_t srv_error_event;
 
@@ -1171,6 +1174,8 @@ static void srv_init(void) {
 
     srv_monitor_event = os_event_create();
 
+    srv_ttl_event = os_event_create();
+
     srv_buf_dump_event = os_event_create();
 
     buf_flush_event = os_event_create();
@@ -1223,6 +1228,7 @@ void srv_free(void) {
 
     os_event_destroy(srv_error_event);
     os_event_destroy(srv_monitor_event);
+    os_event_destroy(srv_ttl_event);
     os_event_destroy(srv_buf_dump_event);
     os_event_destroy(buf_flush_event);
     os_event_destroy(buf_flush_tick_event);

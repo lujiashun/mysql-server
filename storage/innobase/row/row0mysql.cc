@@ -675,6 +675,7 @@ handle_new_error:
       }
       [[fallthrough]];
     case DB_DUPLICATE_KEY:
+    case DB_DUPLICATE_TTL_KEY:
     case DB_FOREIGN_DUPLICATE_KEY:
     case DB_TOO_BIG_RECORD:
     case DB_UNDO_RECORD_TOO_BIG:

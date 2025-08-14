@@ -36,6 +36,7 @@ this program; if not, write to the Free Software Foundation, Inc.,
 #include <log.h>
 #include <my_bit.h>
 #include <mysql/plugin.h>
+#include <regex>
 #include <sql_class.h>
 #include <sql_lex.h>
 #include <sql_table.h>
@@ -7837,6 +7838,34 @@ rollback_trx:
       dict_table_autoinc_unlock(t);
     }
 
+    // eg: "TTL=10@col_b"
+    if (altered_table->s->comment.str != nullptr && new_dd_tab != nullptr) {
+      std::string comment_str(altered_table->s->comment.str);
+      std::regex ttl_regex(R"(ttl=(\d+)@(\w*))"); // 匹配 ttl=正整数
+      std::smatch match;
+      if (std::regex_search(comment_str, match, ttl_regex)) {
+        unsigned long ttl_value = std::stoul(match[1]); 
+        auto ttl_column = match[2].str();
+        dd::Properties &p = new_dd_tab->se_private_data();
+        p.set(dd_table_key_strings[DD_TABLE_TTL], static_cast<uint32>(ttl_value));
+
+        dd::String_type ttlValue;
+        ttlValue.assign(dd::String_type(ttl_column.c_str(), ttl_column.length()));
+        p.set(dd_table_key_strings[DB_TABLE_TTL_COL], ttlValue);
+
+        dict_table_t *t = ctx->new_table;
+        if (ttl_value == 0) {
+          t->dwTTL = 0;
+          t->ttlColName = std::string();
+          t->enable_TTL = false;
+        } else {
+          t->dwTTL = ttl_value;
+          t->ttlColName = ttl_column;
+          t->enable_TTL = true;
+        }
+      }
+    }
+
     bool add_fts = false;
 
     /* Publish the created fulltext index, if any.
@@ -7972,6 +8001,33 @@ rollback_trx:
 
   innobase_parse_hint_from_comment(m_user_thd, m_prebuilt->table,
                                    altered_table->s);
+  
+  // ttl
+  if (altered_table->s->comment.str != nullptr && new_dd_tab != nullptr) {
+    std::string comment_str(altered_table->s->comment.str);
+    std::regex ttl_regex(R"(ttl=(\d+)@(\w*))"); // 匹配 ttl=正整数
+    std::smatch match;
+    if (std::regex_search(comment_str, match, ttl_regex)) {
+      unsigned long ttl_value = std::stoul(match[1]); 
+      auto ttl_column = match[2].str();
+      dd::Properties &p = new_dd_tab->se_private_data();
+      p.set(dd_table_key_strings[DD_TABLE_TTL], static_cast<uint32>(ttl_value));
+
+      dd::String_type ttlValue;
+      ttlValue.assign(dd::String_type(ttl_column.c_str(), ttl_column.length()));
+      p.set(dd_table_key_strings[DB_TABLE_TTL_COL], ttlValue);
+      if (ttl_value == 0) {
+        m_prebuilt->table->enable_TTL = false;
+        m_prebuilt->table->dwTTL = 0;
+        m_prebuilt->table->ttlColName = std::string();
+      } else {
+        m_prebuilt->table->dwTTL = ttl_value;
+        m_prebuilt->table->ttlColName = ttl_column;
+        m_prebuilt->table->enable_TTL = true;
+      }
+    }
+  }
+
 
   /* TODO: Also perform DROP TABLE and DROP INDEX after
   the MDL downgrade. */
@@ -10603,6 +10659,23 @@ end:
           ut_ad(dd_table_match(ctx->new_table, part));
         }
       }
+
+      i = 0;
+      for (auto part : *new_table_def->leaf_partitions()) {
+        ha_innobase_inplace_ctx *ctx =
+              static_cast<ha_innobase_inplace_ctx *>(ctx_parts->ctx_array[i++]);
+        if (ctx != nullptr) {
+          auto t = ctx->new_table;
+          if (t->enable_TTL) {
+            part->se_private_data().set(dd_table_key_strings[DD_TABLE_TTL], t->dwTTL);
+
+            dd::String_type ttlValue;
+            ttlValue.assign(dd::String_type(t->ttlColName.c_str(), t->ttlColName.length()));
+            part->se_private_data().set(dd_table_key_strings[DB_TABLE_TTL_COL], ttlValue);
+          }
+        }
+      }
+
     }
 #endif /* univ_debug */
   }

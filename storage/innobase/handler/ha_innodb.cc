@@ -60,7 +60,7 @@ this program; if not, write to the Free Software Foundation, Inc.,
 #include <time.h>
 
 #include <algorithm>
-
+#include <regex>
 #include <sql_table.h>
 #include "mysql/components/services/system_variable_source.h"
 
@@ -875,6 +875,8 @@ static PSI_thread_info all_innodb_threads[] = {
                    PSI_FLAG_SINGLETON, 0, PSI_DOCUMENT_ME),
     PSI_THREAD_KEY(parallel_read_thread, "ib_par_rd", 0, 0, PSI_DOCUMENT_ME),
     PSI_THREAD_KEY(parallel_rseg_init_thread, "ib_par_rseg", 0, 0,
+                   PSI_DOCUMENT_ME),
+    PSI_THREAD_KEY(srv_ttl_thread, "srv_ttl", 0, 0,
                    PSI_DOCUMENT_ME),
     PSI_THREAD_KEY(meb::redo_log_archive_consumer_thread, "ib_meb_rl",
                    PSI_FLAG_SINGLETON, 0, PSI_DOCUMENT_ME)};
@@ -2125,6 +2127,9 @@ int convert_error_code_to_mysql(dberr_t error, uint32_t flags, THD *thd) {
       which might not always be available in the error
       handling stage. */
       return (HA_ERR_FOUND_DUPP_KEY);
+
+    case DB_DUPLICATE_TTL_KEY:
+      return (HA_ERR_FOUND_DUPP_TTL_KEY);
 
     case DB_READ_ONLY:
       if (srv_force_recovery) {
@@ -4166,6 +4171,8 @@ static void innobase_post_recover() {
 
   srv_start_threads_after_ddl_recovery();
 
+  //
+  srv_start_ttl_thread();
   ut_a(innodb_inited);
 
   if (!opt_initialize) {
@@ -9080,6 +9087,7 @@ int ha_innobase::write_row(uchar *record) /*!< in: a row in MySQL format */
 
     switch (error) {
       case DB_DUPLICATE_KEY:
+	  case DB_DUPLICATE_TTL_KEY:
 
         /* A REPLACE command and LOAD DATA INFILE REPLACE
         handle a duplicate key error themselves, but we
@@ -11411,6 +11419,28 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
 
   table = dict_mem_table_create(m_table_name, space_id, actual_n_cols, num_v,
                                 num_m_v, m_flags, m_flags2, t_c - c_c);
+
+  // check ddl
+  if (dd_table != nullptr) {
+    const dd::Properties &p = dd_table->se_private_data();
+    if (p.exists(dd_table_key_strings[DD_TABLE_TTL])) {
+      uint32_t dwTTL = 0;
+      p.get(dd_table_key_strings[DD_TABLE_TTL], &dwTTL);
+
+      dd::String_type ttlValue;
+      p.get(dd_table_key_strings[DB_TABLE_TTL_COL], &ttlValue);
+      std::string ttlName(ttlValue.c_str());
+      if (dwTTL == 0) {
+        table->enable_TTL = false;
+        table->dwTTL = 0;
+        table->ttlColName = std::string();
+      } else {
+        table->enable_TTL = true;
+        table->dwTTL = dwTTL;
+        table->ttlColName = ttlName;
+      }
+    }
+  }
 
   /* Set dd tablespace id */
   table->dd_space_id = dd_space_id;
@@ -13753,6 +13783,23 @@ int create_table_info_t::create_table(const dd::Table *dd_table,
   the primary key is always number 0, if it exists */
   ut_a(primary_key_no == MAX_KEY || primary_key_no == 0);
 
+  // check ttl
+  if (m_create_info->comment.str && dd_table != nullptr) { 
+    std::string comment_str(m_create_info->comment.str);
+    std::regex ttl_regex(R"(ttl=(\d+)@(\w*))"); // 匹配 ttl=正整数
+    std::smatch match;
+    if (std::regex_search(comment_str, match, ttl_regex)) {
+      unsigned long ttl_value = std::stoul(match[1]); 
+      std::string ttl_column = match[2].str();
+      dd::Properties &p = const_cast<dd::Properties &> (dd_table->se_private_data());
+      p.set(dd_table_key_strings[DD_TABLE_TTL], static_cast<uint32>(ttl_value));
+
+      dd::String_type ttlValue;
+      ttlValue.assign(ttl_column.data(), ttl_column.length());
+      p.set(dd_table_key_strings[DB_TABLE_TTL_COL], ttlValue);
+    }
+  }
+
   error = create_table_def(dd_table, old_part_table);
   if (error) {
     return error;
@@ -13965,6 +14012,7 @@ int create_table_info_t::create_table_update_dict() {
   }
 
   innobase_parse_hint_from_comment(m_thd, m_table, m_form->s);
+
   return 0;
 }
 

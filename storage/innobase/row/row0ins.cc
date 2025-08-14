@@ -2199,6 +2199,34 @@ a newer version of entry (the entry should not be inserted)
       duplicate:
         trx->error_index = cursor->index;
         err = DB_DUPLICATE_KEY;
+
+        if (cursor->index->table->enable_TTL) {
+          auto ttlName = cursor->index->table->ttlColName;
+          dict_col_t* col = cursor->index->table->get_col_by_name(ttlName.c_str());
+          if (col != NULL) {
+            
+            ulint nth_col = dict_col_get_clust_pos(col, cursor->index);
+            ulint len;
+            
+            mem_heap_t *heap = nullptr;
+            ulint offsets_[1 + REC_OFFS_HEADER_SIZE];
+            ulint *offsets;
+            
+            rec_offs_init(offsets_);
+            
+            offsets = rec_get_offsets(rec, cursor->index, offsets_, ULINT_UNDEFINED,
+                                      UT_LOCATION_HERE, &heap);
+            
+            const byte* field = rec_get_nth_field(cursor->index, rec, offsets, nth_col, &len); // 获取字段指针和长度
+            time_t row_time = mach_read_from_4(field);
+            time_t current_time = time(nullptr);
+            
+            if (difftime(current_time, row_time) > cursor->index->table->dwTTL) {
+              err = DB_DUPLICATE_TTL_KEY;
+            }
+          }
+        }
+
         goto func_exit;
       }
     }
@@ -2477,7 +2505,7 @@ dberr_t row_ins_clust_index_entry_low(uint32_t flags, ulint mode,
 
       err = row_ins_duplicate_error_in_clust(flags, cursor, entry, thr, &mtr);
     }
-
+ 
     if (err != DB_SUCCESS) {
     err_exit:
       mtr.commit();

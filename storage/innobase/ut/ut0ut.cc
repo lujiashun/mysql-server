@@ -315,6 +315,8 @@ const char *ut_strerr(dberr_t num) {
       return ("Rollback");
     case DB_DUPLICATE_KEY:
       return ("Duplicate key");
+    case DB_DUPLICATE_TTL_KEY:
+      return ("Duplicate ttl key");
     case DB_MISSING_HISTORY:
       return ("Required history data has been deleted");
     case DB_CLUSTER_NOT_FOUND:

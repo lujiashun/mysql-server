@@ -1804,11 +1804,21 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
   save_read_set = table->read_set;
   save_write_set = table->write_set;
 
-  const enum_duplicates duplicate_handling = info->get_duplicate_handling();
+  const enum_duplicates duplicate_handling_tmp = info->get_duplicate_handling();
+  enum_duplicates duplicate_handling = duplicate_handling_tmp;
+  // process for DDL
+  int error1 = table->file->ha_write_row(table->record[0]);
+  error = error1;
+  if (error == HA_ERR_FOUND_DUPP_TTL_KEY) {
+    duplicate_handling = DUP_REPLACE;
+  }
+  bool bFirstInsert = true;
 
   if (duplicate_handling == DUP_REPLACE || duplicate_handling == DUP_UPDATE) {
     assert(duplicate_handling != DUP_UPDATE || update != nullptr);
-    while ((error = table->file->ha_write_row(table->record[0]))) {
+    while ((bFirstInsert && error1) || 
+           (!bFirstInsert && (error = table->file->ha_write_row(table->record[0])))) {
+      bFirstInsert = false;
       uint key_nr;
       /*
         If we do more than one iteration of this loop, from the second one the
@@ -1824,7 +1834,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
       bool is_duplicate_key_error;
       if (!table->file->is_ignorable_error(error)) goto err;
       is_duplicate_key_error =
-          (error == HA_ERR_FOUND_DUPP_KEY || error == HA_ERR_FOUND_DUPP_UNIQUE);
+          (error == HA_ERR_FOUND_DUPP_KEY || error == HA_ERR_FOUND_DUPP_UNIQUE || error == HA_ERR_FOUND_DUPP_TTL_KEY);
       if (!is_duplicate_key_error) {
         /*
           We come here when we had an ignorable error which is not a duplicate
@@ -2157,7 +2167,8 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
     */
     if (table->read_set != save_read_set || table->write_set != save_write_set)
       table->column_bitmaps_set(save_read_set, save_write_set);
-  } else if ((error = table->file->ha_write_row(table->record[0]))) {
+  //} else if ((error = table->file->ha_write_row(table->record[0]))) {
+  } else if (error) {
     DEBUG_SYNC(thd, "write_row_noreplace");
     info->last_errno = error;
     myf error_flags = MYF(0);

@@ -53,6 +53,7 @@ enum dberr_t {
   DB_DEADLOCK,
   DB_ROLLBACK,
   DB_DUPLICATE_KEY,
+  DB_DUPLICATE_TTL_KEY,
   /** required history data has been deleted due to lack of space in
   rollback segment */
   DB_MISSING_HISTORY,

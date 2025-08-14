@@ -2654,6 +2654,14 @@ void dd_set_table_options(Table *dd_table, const dict_table_t *table) {
     dd_table->se_private_data().set(
         dd_partition_key_strings[DD_PARTITION_ROW_FORMAT], format);
   }
+
+  if(table->enable_TTL) {
+    dd_table->se_private_data().set(dd_table_key_strings[DD_TABLE_TTL], table->dwTTL);
+
+    dd::String_type ttlValue;
+    ttlValue.assign(dd::String_type(table->ttlColName.c_str(), table->ttlColName.length()));
+    dd_table->se_private_data().set(dd_table_key_strings[DB_TABLE_TTL_COL], ttlValue);
+  }
 }
 
 template void dd_set_table_options<dd::Table>(dd::Table *,
@@ -3760,6 +3768,28 @@ static inline dict_table_t *dd_fill_dict_table(const Table *dd_tab,
   /* Create the dict_table_t */
   dict_table_t *m_table = dict_mem_table_create(norm_name, 0, n_cols, n_v_cols,
                                                 n_m_v_cols, 0, 0, t_c - c_c);
+  // ttl
+  if (dd_tab != nullptr) {
+    const dd::Properties &p = dd_tab->se_private_data();
+    if (p.exists(dd_table_key_strings[DD_TABLE_TTL])) {
+      uint32_t dwTTL = 0;
+      p.get(dd_table_key_strings[DD_TABLE_TTL], &dwTTL);
+
+      dd::String_type ttlValue;
+      p.get(dd_table_key_strings[DB_TABLE_TTL_COL], &ttlValue);
+      std::string ttlColumn(ttlValue.c_str());
+
+      if (dwTTL == 0) {
+        m_table->enable_TTL = false;
+        m_table->dwTTL = 0;
+        m_table->ttlColName = ttlColumn;
+      } else {
+        m_table->enable_TTL = true;
+        m_table->dwTTL = dwTTL;
+        m_table->ttlColName = ttlColumn;
+      }
+    }
+  }
 
   /* Setup column counters and current row version for table */
   m_table->initial_col_count = i_c;

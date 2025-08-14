@@ -209,6 +209,9 @@ struct Srv_threads {
   /** Thread doing rollbacks during recovery. */
   IB_thread m_trx_recovery_rollback;
 
+  /** THread doing TTL */
+  IB_thread m_ttl;
+  
   /** Thread writing recovered pages during recovery. */
   IB_thread m_recv_writer;
 
@@ -305,6 +308,9 @@ extern const char *srv_main_thread_op_info;
 
 /* The monitor thread waits on this event. */
 extern os_event_t srv_monitor_event;
+
+/* The ttl thread waits on this event. */
+extern os_event_t srv_ttl_event;
 
 /* The error monitor thread waits on this event. */
 extern os_event_t srv_error_event;
@@ -818,6 +824,7 @@ extern mysql_pfs_key_t trx_recovery_rollback_thread_key;
 extern mysql_pfs_key_t srv_ts_alter_encrypt_thread_key;
 extern mysql_pfs_key_t parallel_read_thread_key;
 extern mysql_pfs_key_t parallel_rseg_init_thread_key;
+extern mysql_pfs_key_t srv_ttl_thread_key;
 #endif /* UNIV_PFS_THREAD */
 #endif /* !UNIV_HOTBACKUP */
 

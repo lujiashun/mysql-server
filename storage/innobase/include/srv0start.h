@@ -113,6 +113,8 @@ void srv_start_threads();
 complete DD recovery(post the DDL recovery) */
 void srv_start_threads_after_ddl_recovery();
 
+void srv_start_ttl_thread();
+
 /** Start purge threads. During upgrade we start
 purge threads early to apply purge. */
 void srv_start_purge_threads();

@@ -111,6 +111,9 @@ enum dd_table_keys {
   DD_TABLE_DISCARD,
   /** Columns before first instant ADD COLUMN, used only for V1 */
   DD_TABLE_INSTANT_COLS,
+  // TTL
+  DD_TABLE_TTL,
+  DB_TABLE_TTL_COL,
   /** Sentinel */
   DD_TABLE__LAST
 };
@@ -231,7 +234,7 @@ const char *const dd_space_state_values[DD_SPACE_STATE__LAST + 1] = {
 
 /** InnoDB private key strings for dd::Table. @see dd_table_keys */
 const char *const dd_table_key_strings[DD_TABLE__LAST] = {
-    "autoinc", "data_directory", "version", "discard", "instant_col"};
+    "autoinc", "data_directory", "version", "discard", "instant_col", "ttl", "ttlcolumn"};
 
 /** InnoDB private key strings for dd::Column, @see dd_column_keys */
 const char *const dd_column_key_strings[DD_COLUMN__LAST] = {

@@ -152,7 +152,9 @@ enum srv_start_state_t {
   /** Started purge thread(s) */
   SRV_START_STATE_PURGE = 2,
   /** Started bufdump + dict stat and FTS optimize thread. */
-  SRV_START_STATE_STAT = 4
+  SRV_START_STATE_STAT = 4,
+  /** Started TTL thread */
+  SRV_START_STATE_TTL = 8
 };
 
 /** Track server thrd starting phases */
@@ -188,6 +190,7 @@ mysql_pfs_key_t srv_worker_thread_key;
 mysql_pfs_key_t trx_recovery_rollback_thread_key;
 mysql_pfs_key_t srv_ts_alter_encrypt_thread_key;
 mysql_pfs_key_t parallel_rseg_init_thread_key;
+mysql_pfs_key_t srv_ttl_thread_key;
 #endif /* UNIV_PFS_THREAD */
 
 #ifdef HAVE_PSI_STAGE_INTERFACE
@@ -1348,6 +1351,9 @@ static const Thread_to_stop threads_to_stop[]{
     {"monitor", srv_threads.m_monitor,
      []() { os_event_set(srv_monitor_event); }, SRV_SHUTDOWN_CLEANUP},
 
+    {"ttl", srv_threads.m_ttl,
+     []() { os_event_set(srv_ttl_event); }, SRV_SHUTDOWN_CLEANUP},
+
     {"buf_dump", srv_threads.m_buf_dump,
      []() { os_event_set(srv_buf_dump_event); }, SRV_SHUTDOWN_CLEANUP},
 
@@ -2466,6 +2472,238 @@ void srv_start_purge_threads() {
   srv_start_state_set(SRV_START_STATE_PURGE);
 }
 
+
+#if 1
+/** Start TTL thread
+ */
+extern void ttl_cleaner_delete_records(dict_table_t* table);
+extern void ttl_cleaner_delete_record(dict_table_t* table, const dtuple_t *row,mem_heap_t* heap);
+int debug_ljs(){
+	return 2;
+}
+
+ void srv_ttl_thread() {
+ 
+  std::set<int> ids;
+  const auto sleep_interval = std::chrono::seconds{20};
+  while (0 != os_event_wait_time(srv_ttl_event, sleep_interval)){
+
+    mutex_enter(&dict_sys->mutex);
+    bool bProcess = false;
+    dict_table_t* table = nullptr;
+	
+    for (ulint i = 0; i < hash_get_n_cells(dict_sys->table_id_hash); i++) {
+        
+      table =
+        static_cast<dict_table_t *>(hash_get_first(dict_sys->table_hash, i));
+        
+      while (table) {
+        dict_table_t *prev_table = table;
+        if (table->enable_TTL && (ids.count(table->id) == 0)){
+          bProcess = true;
+          table->acquire();
+          goto deal_ttl;
+        }
+        
+        table = static_cast<dict_table_t *>(HASH_GET_NEXT(name_hash, prev_table));
+        ut_ad(prev_table->magic_n == DICT_TABLE_MAGIC_N);
+
+      }
+    }
+
+deal_ttl:
+    // 7. 释放字典系统锁
+    mutex_exit(&dict_sys->mutex);
+	
+	if (bProcess) {
+		bProcess = false;
+		ttl_cleaner_delete_records(table);
+		ids.insert(table->id);
+		mutex_enter(&dict_sys->mutex);
+		table->release();
+		mutex_exit(&dict_sys->mutex);
+	} else {
+	    ids.clear();
+	}
+
+ }
+}
+
+ void ttl_cleaner_delete_records(dict_table_t* table) {
+  uint32_t dwTTL = table->dwTTL;
+  btr_pcur_t pcurClust;
+  mem_heap_t* heap = mem_heap_create(1000, UT_LOCATION_HERE);
+    
+  bool move = true;
+  
+  dict_index_t * clust_index = table->first_index();
+
+  mtr_t mtr;
+  mtr_start(&mtr);
+  //btr_cur_open_at_index_side(true, clust_index, BTR_MODIFY_LEAF, pcurClust.get_btr_cur(), 0, UT_LOCATION_HERE, &mtr);
+  pcurClust.open_at_side(true, clust_index, BTR_MODIFY_LEAF, true, 0, &mtr);
+  mtr_commit(&mtr);
+  auto colName = clust_index->table->ttlColName;
+  dict_col_t* col = clust_index->table->get_col_by_name(colName.c_str());
+  ulint nth_col = dict_col_get_clust_pos(col, clust_index);
+  
+  trx_t* trx = trx_allocate_for_background();  // 创建隐式事务
+  trx->isolation_level = TRX_ISO_REPEATABLE_READ;
+
+  trx_start_internal(trx, UT_LOCATION_HERE);
+
+  for (; move == true; move = pcurClust.move_to_next(&mtr)) {
+    auto rec = pcurClust.get_rec();
+    // buf_block_t* block = pcurClust->get_block();
+    // ulint heap_no = page_rec_get_heap_no(rec);
+    ulint offsets_[1 + REC_OFFS_HEADER_SIZE];
+    ulint *offsets;
+    rec_offs_init(offsets_);
+    offsets = rec_get_offsets(rec, clust_index, offsets_, ULINT_UNDEFINED,
+                             UT_LOCATION_HERE, &heap);
+
+    if (page_rec_is_infimum(rec) || page_rec_is_supremum(rec)) {
+       continue;
+    }
+
+    if (rec_get_deleted_flag(rec, dict_table_is_comp(table))) {
+       continue;
+    }
+  
+    // 检查TTL过期条件
+    ulint len = 0;
+    const byte* field = rec_get_nth_field(clust_index, rec, offsets, nth_col, &len); // 获取字段指针和长度
+    time_t row_time = mach_read_from_4(field);
+    time_t current_time = time(nullptr);
+      
+    if (difftime(current_time, row_time) < dwTTL) {
+        continue;
+    }
+
+	auto row = row_build(ROW_COPY_DATA, clust_index, rec, offsets, nullptr,
+                    nullptr, nullptr, nullptr, heap);
+
+    ttl_cleaner_delete_record(table, row, heap);
+  }
+   
+  trx_commit(trx);
+  trx_free_for_background(trx);
+  pcurClust.close();
+  mem_heap_free(heap);
+
+  return ;
+ }
+
+ // ttl_cleaner_delete_record
+ void ttl_cleaner_delete_record(dict_table_t* table, const dtuple_t *row,mem_heap_t* heap) {
+  mtr_t mtr;
+  mtr_start(&mtr);
+  mtr_set_log_mode(&mtr, MTR_LOG_NONE);
+  typedef std::vector<btr_pcur_t, ut::allocator<btr_pcur_t>> cursors_t;
+  cursors_t delete_entries;
+  auto err = DB_SUCCESS;
+  
+  for (auto index : table->indexes) {
+    if (err != DB_SUCCESS) {
+       break;
+    }
+
+    auto entry = row_build_index_entry(row, nullptr, index, heap);
+    
+    btr_pcur_t pcur;
+    
+    pcur.open(index, 0, entry, PAGE_CUR_LE, BTR_MODIFY_LEAF, &mtr,
+    	   UT_LOCATION_HERE);
+    
+#ifdef UNIV_DEBUG
+    ulint offsets_[REC_OFFS_NORMAL_SIZE];
+    ulint *offsets = offsets_;
+    rec_offs_init(offsets_);
+    
+    offsets =
+      rec_get_offsets(btr_cur_get_rec(pcur.get_btr_cur()), index, offsets,
+    				 ULINT_UNDEFINED, UT_LOCATION_HERE, &heap);
+    
+    ut_ad(!cmp_dtuple_rec(entry, btr_cur_get_rec(pcur.get_btr_cur()), index,
+    				   offsets));
+#endif /* UNIV_DEBUG */
+    
+    ut_ad(!rec_get_deleted_flag(btr_cur_get_rec(pcur.get_btr_cur()),
+    						 dict_table_is_comp(index->table)));
+    
+    // ut_ad(pcur.get_block()->made_dirty_with_no_latch);
+    
+    if (page_rec_is_infimum(pcur.get_rec()) ||
+        page_rec_is_supremum(pcur.get_rec())) {
+      err = DB_ERROR;
+    } else {
+      btr_cur_t *btr_cur = pcur.get_btr_cur();
+    
+      btr_rec_set_deleted_flag(
+    	 btr_cur_get_rec(btr_cur),
+    	 buf_block_get_page_zip(btr_cur_get_block(btr_cur)), true);
+    
+      /* Void call just to set mtr modification flag
+      to true failing which block is not scheduled for flush*/
+      byte *log_ptr = nullptr;
+      if (mlog_open(&mtr, 0, log_ptr)) {
+        ut_d(ut_error);
+        ut_o(mlog_close(&mtr, log_ptr));
+      }
+    
+      pcur.store_position(&mtr);
+    
+      delete_entries.push_back(pcur);
+    }
+    pcur.close();
+  }
+ 
+  if (err != DB_SUCCESS) {
+    /* Rollback half-way delete action that might have been
+    applied to few of the indexes. */
+    cursors_t::iterator end = delete_entries.end();
+    for (cursors_t::iterator it = delete_entries.begin(); it != end; ++it) {
+      bool success =
+  	     it->restore_position(BTR_MODIFY_LEAF, &mtr, UT_LOCATION_HERE);
+  
+      if (!success) {
+        ut_a(success);
+      } else {
+        btr_cur_t *btr_cur = it->get_btr_cur();
+  
+        ut_ad(btr_cur_get_block(btr_cur)->made_dirty_with_no_latch);
+  
+        btr_rec_set_deleted_flag(
+ 		   btr_cur_get_rec(btr_cur),
+ 		   buf_block_get_page_zip(btr_cur_get_block(btr_cur)), false);
+  
+        /* Void call just to set mtr modification flag
+        to true failing which block is not scheduled for
+        flush. */
+        byte *log_ptr = nullptr;
+        if (mlog_open(&mtr, 0, log_ptr)) {
+           ut_d(ut_error);
+  	       ut_o(mlog_close(&mtr, log_ptr));
+        }
+      }
+    }
+  }
+
+  mtr_commit(&mtr);
+ }
+
+ void srv_start_ttl_thread() {
+
+  if (srv_start_state_is_set(SRV_START_STATE_TTL)) {
+    return;
+  }
+
+  srv_threads.m_ttl = os_thread_create(srv_ttl_thread_key,0, srv_ttl_thread);
+  srv_threads.m_ttl.start();
+  srv_start_state_set(SRV_START_STATE_TTL);
+}
+#endif
+ 
 /** Start up the InnoDB service threads which are independent of DDL recovery.
  */
 void srv_start_threads() {

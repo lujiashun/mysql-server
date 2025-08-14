@@ -245,6 +245,34 @@ bool lock_clust_rec_cons_read_sees(
     ut_ad(view == nullptr || index->table->is_temporary());
     return (true);
   }
+  
+  // 增加TTL的可见性判断,ttl列名应为保留列名
+  #if 0
+  {
+    dict_col_t* col = index->table->get_col_by_name("ttl");
+    if (col != NULL) {
+
+      ulint nth_col = dict_col_get_clust_pos(col, index); //dict_col_get_no(col) + index->table->get_n_sys_cols(); // 获取列在表中的物理位置
+      ulint len;
+
+      mem_heap_t *heap = nullptr;
+      ulint offsets_[1 + REC_OFFS_HEADER_SIZE];
+      ulint *offsets;
+
+      rec_offs_init(offsets_);
+
+      offsets = rec_get_offsets(rec, index, offsets_, ULINT_UNDEFINED,
+                              UT_LOCATION_HERE, &heap);
+
+      const byte* field = rec_get_nth_field(index, rec, offsets, nth_col, &len); // 获取字段指针和长度
+      time_t row_time = mach_read_from_4(field);
+      time_t current_time = time(nullptr);
+      if (difftime(current_time, row_time) > 10) {
+         return false; // 时间差大于10秒
+      }
+    }
+  }
+  #endif
 
   /* NOTE that we call this function while holding the search
   system latch. */
@@ -806,10 +834,11 @@ const lock_t *lock_rec_get_prev(
 @param[in]    heap_no       heap number of the record
 @param[in]    trx           transaction
 @return lock or NULL */
-static inline const lock_t *lock_rec_has_expl(ulint precise_mode,
-                                              const page_id_t page_id,
-                                              uint32_t heap_no,
-                                              const trx_t *trx) {
+const lock_t *lock_rec_has_expl(ulint precise_mode,
+                                page_id_t page_id,
+                                ulint heap_no_tmp,
+                                const trx_t *trx) {
+  uint32_t heap_no = static_cast< uint32_t >( heap_no_tmp);
   ut_ad(locksys::owns_page_shard(page_id));
   ut_ad((precise_mode & LOCK_MODE_MASK) == LOCK_S ||
         (precise_mode & LOCK_MODE_MASK) == LOCK_X);
@@ -826,12 +855,14 @@ static inline const lock_t *lock_rec_has_expl(ulint precise_mode,
   const auto p_implies_q = [](bool p, bool q) { return q || !p; };
   /* Stop iterating on first matching record or first WAITING lock */
   const auto first = Lock_iter::for_each(rec_id, [&](const lock_t *lock) {
-    return !(lock->is_waiting() ||
-             (lock->trx == trx && !lock->is_insert_intention() &&
-              lock_mode_stronger_or_eq(lock_get_mode(lock), mode) &&
-              (is_on_supremum ||
+    bool waitFlag = lock->is_waiting();
+    bool trxFlag1 = lock->trx == trx && !lock->is_insert_intention();
+    bool trxFlag2 = lock_mode_stronger_or_eq(lock_get_mode(lock), mode);
+    bool trxFlag3 = (is_on_supremum ||
                (p_implies_q(lock->is_record_not_gap(), is_rec_not_gap) &&
-                p_implies_q(lock->is_gap(), is_gap)))));
+                p_implies_q(lock->is_gap(), is_gap)));
+    return !(waitFlag ||
+             (trxFlag1 && trxFlag2 && trxFlag3));
   });
   /* There are no GRANTED locks after the first WAITING lock in the queue. */
   return first == nullptr || first->is_waiting() ? nullptr : first;

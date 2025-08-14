@@ -1959,6 +1959,10 @@ struct dict_table_t {
   std::atomic<os_once::state_t> mutex_created;
 #endif /* !UNIV_HOTBACKUP */
 
+  // table TTL
+  bool enable_TTL = false;
+  uint32 dwTTL = 0; // seconds
+  std::string ttlColName;// column name
   /** Id of the table. */
   table_id_t id;
 

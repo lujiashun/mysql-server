@@ -32,7 +32,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-
+#include <regex>
 #include <algorithm>
 #include <atomic>
 #include <functional>
@@ -10129,6 +10129,38 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
     }
     is_pk_generated = true;
   }
+
+
+  // support ttl
+  // 检查表注释是否包含ttl关键词
+  /*
+  if (create_info->comment.str){
+  	
+    // 用正则表达式匹配 ttl=正整数
+    std::string comment_str(create_info->comment.str);
+    std::regex ttl_regex(R"(ttl=([1-9]\d*))"); // 匹配 ttl=正整数
+    std::smatch match;
+    if (std::regex_search(comment_str, match, ttl_regex)) {
+      //unsigned long ttl_value = std::stoul(match.str()); 
+      // 创建隐藏列
+      Create_field *ptCr_field = new (thd->mem_root) Create_field();
+      Item_func_now_local *ptNow = new (thd->mem_root) Item_func_now_local(0);
+      const char *ttl_column_name = "ttl";
+      
+      if (ptCr_field->init(thd, ttl_column_name, MYSQL_TYPE_TIMESTAMP2, nullptr, nullptr,
+                           (FIELD_IS_INVISIBLE), ptNow,
+                           nullptr, &EMPTY_CSTR, nullptr, nullptr, nullptr, false, 0, nullptr,
+                           nullptr, {}, dd::Column::enum_hidden_type::HT_HIDDEN_USER, false)){
+        result = true;
+        goto end;
+      }
+      if (alter_info->create_list.push_back(ptCr_field)) {
+        result = true;
+        goto end;
+      }
+    }
+  }
+  */
 
   result = mysql_create_table_no_lock(
       thd, create_table->db, create_table->table_name, create_info, alter_info,
