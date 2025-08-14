@@ -476,7 +476,7 @@ byte *mlog_parse_index_8027(byte *ptr, const byte *end_ptr, bool comp,
       /* The is_ascending flag does not matter during
       redo log apply, because we do not compare for
       "less than" or "greater than". */
-      dict_index_add_col(ind, table, table->get_col(i), 0, true);
+      dict_index_add_col(ind, table, table->get_col(i), 0, true, 0);
     }
     dict_table_add_system_columns(table, table->heap);
     if (n_uniq != n) {
@@ -992,7 +992,7 @@ static byte *parse_index_fields(byte *ptr, const byte *end_ptr, uint16_t n,
     /* The is_ascending flag does not matter during
     redo log apply, because we do not compare for
     "less than" or "greater than". */
-    dict_index_add_col(ind, table, table->get_col(i), 0, true);
+    dict_index_add_col(ind, table, table->get_col(i), 0, true, 0);
   }
 
   dict_table_add_system_columns(table, table->heap);
@@ -1138,7 +1138,7 @@ static void populate_dummy_fields(dict_index_t *index, dict_table_t *table,
     dict_mem_table_add_col(table, nullptr, nullptr, DATA_BINARY, DATA_NOT_NULL,
                            dummy_len, true, phy_pos, v_added, v_dropped);
 
-    dict_index_add_col(index, table, table->get_col(i), 0, true);
+    dict_index_add_col(index, table, table->get_col(i), 0, true, 0);
   }
   table->initial_col_count = table->current_col_count = table->total_col_count =
       n;

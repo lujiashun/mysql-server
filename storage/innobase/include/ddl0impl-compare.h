@@ -76,7 +76,10 @@ struct Compare_key {
     int cmp;
 
     do {
-      cmp = cmp_dfield_dfield(lhs_f++, rhs_f++, (f++)->is_ascending);
+      cmp = cmp_dfield_dfield(lhs_f, rhs_f, (f)->is_ascending, f->null_order);
+	  lhs_f++;
+	  rhs_f++;
+	  f++;
     } while (cmp == 0 && --n);
 
     if (cmp != 0) {
@@ -105,7 +108,10 @@ struct Compare_key {
     /* The m_n_unique fields were equal, but we compare all fields so
     that we will get the same (internal) order as in the B-tree. */
     for (auto n = m_n_fields - m_n_unique + 1; --n;) {
-      cmp = cmp_dfield_dfield(lhs_f++, rhs_f++, (f++)->is_ascending);
+      cmp = cmp_dfield_dfield(lhs_f, rhs_f, (f)->is_ascending, f->null_order);
+	  lhs_f++;
+	  rhs_f++;
+	  f++;
       if (cmp != 0) {
         return cmp;
       }

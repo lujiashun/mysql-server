@@ -2271,6 +2271,14 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       }
       if (key_part->key_part_flag & HA_REVERSE_SORT)
         packet->append(STRING_WITH_LEN(" DESC"));
+
+      if (!(key_part->key_part_flag & HA_NO_NULL_SORT)) {
+        if(!(key_part->key_part_flag & HA_NULL_SORT_LAST)) {
+          packet->append(STRING_WITH_LEN(" NULL FIRST"));
+        } else {
+          packet->append(STRING_WITH_LEN(" NULL LAST"));
+        }
+      }
     }
     packet->append(')');
     store_key_options(thd, packet, table, key_info);

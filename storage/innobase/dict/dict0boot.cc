@@ -288,7 +288,7 @@ dberr_t dict_boot(void) {
     index = dict_mem_index_create("SYS_TABLES", "CLUST_IND", DICT_HDR_SPACE,
                                   DICT_UNIQUE | DICT_CLUSTERED, 1);
 
-    index->add_field("NAME", 0, true);
+    index->add_field("NAME", 0, true, 0);
 
     index->id = DICT_TABLES_ID;
 
@@ -300,7 +300,7 @@ dberr_t dict_boot(void) {
     /*-------------------------*/
     index = dict_mem_index_create("SYS_TABLES", "ID_IND", DICT_HDR_SPACE,
                                   DICT_UNIQUE, 1);
-    index->add_field("ID", 0, true);
+    index->add_field("ID", 0, true, 0);
 
     index->id = DICT_TABLE_IDS_ID;
 
@@ -333,8 +333,8 @@ dberr_t dict_boot(void) {
     index = dict_mem_index_create("SYS_COLUMNS", "CLUST_IND", DICT_HDR_SPACE,
                                   DICT_UNIQUE | DICT_CLUSTERED, 2);
 
-    index->add_field("TABLE_ID", 0, true);
-    index->add_field("POS", 0, true);
+    index->add_field("TABLE_ID", 0, true, 0);
+    index->add_field("POS", 0, true, 0);
 
     index->id = DICT_COLUMNS_ID;
 
@@ -369,8 +369,8 @@ dberr_t dict_boot(void) {
     index = dict_mem_index_create("SYS_INDEXES", "CLUST_IND", DICT_HDR_SPACE,
                                   DICT_UNIQUE | DICT_CLUSTERED, 2);
 
-    index->add_field("TABLE_ID", 0, true);
-    index->add_field("ID", 0, true);
+    index->add_field("TABLE_ID", 0, true, 0);
+    index->add_field("ID", 0, true, 0);
 
     index->id = DICT_INDEXES_ID;
 
@@ -398,8 +398,8 @@ dberr_t dict_boot(void) {
     index = dict_mem_index_create("SYS_FIELDS", "CLUST_IND", DICT_HDR_SPACE,
                                   DICT_UNIQUE | DICT_CLUSTERED, 2);
 
-    index->add_field("INDEX_ID", 0, true);
-    index->add_field("POS", 0, true);
+    index->add_field("INDEX_ID", 0, true, 0);
+    index->add_field("POS", 0, true, 0);
 
     index->id = DICT_FIELDS_ID;
 

@@ -393,7 +393,7 @@ static int cmp_whole_field(ulint mtype, ulint prtype, bool is_asc,
 @retval 0 if data1 is equal to data2
 @retval negative if data1 is less than data2
 @retval positive if data1 is greater than data2 */
-inline int cmp_data(ulint mtype, ulint prtype, bool is_asc, const byte *data1,
+inline int cmp_data(ulint mtype, ulint prtype, bool is_asc, int null_order, const byte *data1,
                     ulint len1, const byte *data2, ulint len2) {
   ut_ad(!(prtype & DATA_MULTI_VALUE) ||
         (len1 != UNIV_MULTI_VALUE_ARRAY_MARKER && len1 != UNIV_NO_INDEX_VALUE &&
@@ -406,7 +406,22 @@ inline int cmp_data(ulint mtype, ulint prtype, bool is_asc, const byte *data1,
 
     /* We define the SQL null to be the smallest possible
     value of a field. */
-    return ((len1 == UNIV_SQL_NULL) == is_asc ? -1 : 1);
+    //return ((len1 == UNIV_SQL_NULL) == is_asc ? -1 : 1);
+    if (null_order == 0) {
+      return ((len1 == UNIV_SQL_NULL) == is_asc ? -1 : 1);
+    } else if (null_order == 1) { // first
+      if (len1 == UNIV_SQL_NULL) {
+        return -1;
+      } else {
+        return 1;
+      }
+    } else if (null_order == 2) { // last
+      if (len1 == UNIV_SQL_NULL) {
+        return 1;
+      } else {
+        return -1;
+      }
+    }
   }
 
   ulint pad;
@@ -586,14 +601,14 @@ int cmp_dtuple_rec_with_gis_internal(const dtuple_t *dtuple, const rec_t *rec,
   dtuple_f_len = dfield_get_len(dtuple_field);
   rec_b_ptr = rec_get_nth_field(nullptr, rec, offsets, 1, &rec_f_len);
 
-  return (cmp_data(dtuple_field->type.mtype, dtuple_field->type.prtype, true,
+  return (cmp_data(dtuple_field->type.mtype, dtuple_field->type.prtype, true, 0,
                    static_cast<const byte *>(dtuple_field->data), dtuple_f_len,
                    rec_b_ptr, rec_f_len));
 }
 
-int cmp_data_data(ulint mtype, ulint prtype, bool is_asc, const byte *data1,
+int cmp_data_data(ulint mtype, ulint prtype, bool is_asc, int null_order,const byte *data1,
                   ulint len1, const byte *data2, ulint len2) {
-  return (cmp_data(mtype, prtype, is_asc, data1, len1, data2, len2));
+  return (cmp_data(mtype, prtype, is_asc, null_order, data1, len1, data2, len2));
 }
 
 int cmp_dtuple_rec_with_match_low(const dtuple_t *dtuple, const rec_t *rec,
@@ -675,6 +690,7 @@ int cmp_dtuple_rec_with_match_low(const dtuple_t *dtuple, const rec_t *rec,
       ret = cmp_data(
           type->mtype, type->prtype,
           dict_index_is_ibuf(index) || index->get_field(i)->is_ascending,
+          index->get_field(i)->null_order,
           dtuple_b_ptr, dtuple_f_len, rec_b_ptr, rec_f_len);
     }
 
@@ -726,6 +742,7 @@ static inline ulint cmp_get_pad_char(const dtype_t *type) {
   }
 }
 
+
 int cmp_dtuple_rec_with_match_bytes(const dtuple_t *dtuple, const rec_t *rec,
                                     const dict_index_t *index,
                                     const ulint *offsets, ulint *matched_fields,
@@ -766,6 +783,8 @@ int cmp_dtuple_rec_with_match_bytes(const dtuple_t *dtuple, const rec_t *rec,
     const bool is_ascending =
         dict_index_is_ibuf(index) || index->fields[cur_field].is_ascending;
 
+    int null_order = index->fields[cur_field].null_order;
+
     dtuple_b_ptr = static_cast<const byte *>(dfield_get_data(dfield));
     rec_b_ptr = rec_get_nth_field(index, rec, offsets, cur_field, &rec_f_len);
     ut_ad(!rec_offs_nth_extern(index, offsets, cur_field));
@@ -779,14 +798,28 @@ int cmp_dtuple_rec_with_match_bytes(const dtuple_t *dtuple, const rec_t *rec,
           goto next_field;
         }
 
-        ret = is_ascending ? -1 : 1;
+        // ret = is_ascending ? -1 : 1;
+        if (null_order == 0 ) {
+          ret = is_ascending ? -1 : 1;
+        } else if (null_order == 1) {
+          ret = -1;
+        } else {
+          ret = 1;
+        }
+
         goto order_resolved;
       } else if (rec_f_len == UNIV_SQL_NULL) {
         /* We define the SQL null to be the
         smallest possible value of a field
         in the alphabetical order */
-
-        ret = is_ascending ? 1 : -1;
+        //ret = is_ascending ? 1 : -1;
+        if (null_order == 0) {
+          ret = is_ascending ? 1 : -1;
+        } else if ( null_order == 1) {
+          ret = 1;
+        } else {
+          ret = -1;
+        }
         goto order_resolved;
       }
     }
@@ -806,7 +839,7 @@ int cmp_dtuple_rec_with_match_bytes(const dtuple_t *dtuple, const rec_t *rec,
       default:
         ut_ad(!(dfield_is_multi_value(dfield) &&
                 dtuple_f_len == UNIV_MULTI_VALUE_ARRAY_MARKER));
-        ret = cmp_data(type->mtype, type->prtype, is_ascending, dtuple_b_ptr,
+        ret = cmp_data(type->mtype, type->prtype, is_ascending, null_order, dtuple_b_ptr,
                        dtuple_f_len, rec_b_ptr, rec_f_len);
 
         if (!ret) {
@@ -833,7 +866,8 @@ int cmp_dtuple_rec_with_match_bytes(const dtuple_t *dtuple, const rec_t *rec,
         }
 
         if (rec_byte == ULINT_UNDEFINED) {
-          ret = is_ascending ? 1 : -1;
+          // ret = is_ascending ? 1 : -1;
+          ret = is_ascending ? -1 : 1;
           goto order_resolved;
         }
       } else {
@@ -842,7 +876,8 @@ int cmp_dtuple_rec_with_match_bytes(const dtuple_t *dtuple, const rec_t *rec,
 
       if (dtuple_f_len <= cur_bytes) {
         if (dtuple_byte == ULINT_UNDEFINED) {
-          ret = is_ascending ? -1 : 1;
+          // ret = is_ascending ? -1 : 1;
+          ret = is_ascending ? 1 : -1;
           goto order_resolved;
         }
       } else {
@@ -924,7 +959,7 @@ bool cmp_dtuple_is_prefix_of_rec(const dtuple_t *dtuple, const rec_t *rec,
   rec1_b_ptr = rec_get_nth_field_instant(rec1, offsets1, n, index, &rec1_f_len);
   rec2_b_ptr = rec_get_nth_field_instant(rec2, offsets2, n, index, &rec2_f_len);
 
-  return (cmp_data(col->mtype, col->prtype, field->is_ascending, rec1_b_ptr,
+  return (cmp_data(col->mtype, col->prtype, field->is_ascending,field->null_order, rec1_b_ptr,
                    rec1_f_len, rec2_b_ptr, rec2_f_len));
 }
 
@@ -1027,6 +1062,7 @@ int cmp_rec_rec_with_match(const rec_t *rec1, const rec_t *rec2,
     ulint mtype;
     ulint prtype;
     bool is_asc;
+	int null_order = 0;
 
     if (dict_index_is_ibuf(index)) {
       /* This is for the insert buffer B-tree. */
@@ -1051,6 +1087,7 @@ int cmp_rec_rec_with_match(const rec_t *rec1, const rec_t *rec2,
       mtype = col->mtype;
       prtype = col->prtype;
       is_asc = field->is_ascending;
+	  null_order = field->null_order;
     }
 
     /* If the index is spatial index, we mark the
@@ -1083,7 +1120,7 @@ int cmp_rec_rec_with_match(const rec_t *rec1, const rec_t *rec2,
       return (-1);
     }
 
-    auto ret = cmp_data(mtype, prtype, is_asc, r1, r1_len, r2, r2_len);
+    auto ret = cmp_data(mtype, prtype, is_asc, null_order, r1, r1_len, r2, r2_len);
 
     if (ret != 0) {
       *matched_fields = i;

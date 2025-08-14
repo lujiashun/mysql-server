@@ -45,6 +45,7 @@ class Index_column_usage : public Object_table_impl {
     FIELD_LENGTH,
     FIELD_ORDER,
     FIELD_HIDDEN,
+    FIELD_NULL_ORDER, //added
     NUMBER_OF_FIELDS  // Always keep this entry at the end of the enum
   };
 

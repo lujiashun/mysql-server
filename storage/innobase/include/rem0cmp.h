@@ -48,6 +48,9 @@ namespace dd {
 class Spatial_reference_system;
 }
 
+bool cmp_null_value_is_small(bool is_ascend, int null_order);
+
+
 /** Returns true if two columns are equal for comparison purposes.
 @param[in] col1 Column to compare.
 @param[in] col2 Column to compare.
@@ -69,7 +72,7 @@ bool cmp_cols_are_equal(const dict_col_t *col1, const dict_col_t *col2,
 @retval 0 if data1 is equal to data2
 @retval negative if data1 is less than data2
 @retval positive if data1 is greater than data2 */
-[[nodiscard]] int cmp_data_data(ulint mtype, ulint prtype, bool is_asc,
+[[nodiscard]] int cmp_data_data(ulint mtype, ulint prtype, bool is_asc, int null_order,
                                 const byte *data1, ulint len1,
                                 const byte *data2, ulint len2);
 
@@ -83,7 +86,7 @@ bool cmp_cols_are_equal(const dict_col_t *col1, const dict_col_t *col2,
 @retval positive if dfield1 is greater than dfield2 */
 [[nodiscard]] static inline int cmp_dfield_dfield(const dfield_t *dfield1,
                                                   const dfield_t *dfield2,
-                                                  bool is_asc);
+                                                  bool is_asc, int null_order);
 
 /** Compare two data fields, the first one can be of any form of multi-value
 field, while the second one must be one field from multi-value index

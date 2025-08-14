@@ -11949,8 +11949,17 @@ inline int create_index(
         ut_o(return HA_ERR_UNSUPPORTED);
       }
 
+    int null_order = 0;
+    if (!(key_part->key_part_flag & HA_NO_NULL_SORT)){
+      if (key_part->key_part_flag & HA_NULL_SORT_LAST) {
+        null_order = 1;
+      } else {
+        null_order = 2;
+      }
+    }
+      
       index->add_field(key_part->field->field_name, 0,
-                       !(key_part->key_part_flag & HA_REVERSE_SORT));
+                       !(key_part->key_part_flag & HA_REVERSE_SORT), null_order);
     }
 
     if (ind_type == DICT_SPATIAL) {
@@ -12071,8 +12080,17 @@ inline int create_index(
       }
     }
 
+    int null_order = 0;
+    if (!(key_part->key_part_flag & HA_NO_NULL_SORT)){
+      if (!(key_part->key_part_flag & HA_NULL_SORT_LAST)) {
+        null_order = 1;
+      } else {
+        null_order = 2;
+      }
+    }
+
     index->add_field(field_name, prefix_len,
-                     !(key_part->key_part_flag & HA_REVERSE_SORT));
+                     !(key_part->key_part_flag & HA_REVERSE_SORT), null_order);
   }
 
   ut_ad(key->flags & HA_FULLTEXT || !(index->type & DICT_FTS));
@@ -14916,6 +14934,7 @@ int ha_innobase::get_extra_columns_and_keys(const HA_CREATE_INFO *,
       auto ie = index->add_element(const_cast<dd::Column *>(&e->column()));
       ie->set_hidden(true);
       ie->set_order(e->order());
+      ie->set_null_order(e->null_order());
     }
   }
 

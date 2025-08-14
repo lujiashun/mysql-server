@@ -915,8 +915,9 @@ static const char *dict_load_field_low(
     goto err_len;
   }
 
+  // lujstodo
   index->add_field(mem_heap_strdupl(heap, (const char *)field, len), prefix_len,
-                   is_ascending);
+                   is_ascending, 0);
 
   return (nullptr);
 }
@@ -2988,7 +2989,7 @@ loop:
   charset-collation, in a case-insensitive way. */
 
   if (0 != cmp_data_data(dfield_get_type(dfield)->mtype,
-                         dfield_get_type(dfield)->prtype, true,
+                         dfield_get_type(dfield)->prtype, true, 0,
                          static_cast<const byte *>(dfield_get_data(dfield)),
                          dfield_get_len(dfield), field, len)) {
     goto load_next_index;

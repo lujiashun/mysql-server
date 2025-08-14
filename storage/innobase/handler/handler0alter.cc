@@ -2574,6 +2574,15 @@ static void innobase_create_index_field_def(const TABLE *altered_table,
   }
   index_field->m_is_ascending = !(key_part->key_part_flag & HA_REVERSE_SORT);
 
+  index_field->null_order = 0;
+  if (!(key_part->key_part_flag & HA_NO_NULL_SORT)) {
+  	if (!(key_part->key_part_flag & HA_NULL_SORT_LAST)){
+      index_field->null_order = 1;
+  	} else {
+  	  index_field->null_order = 2;
+  	}
+  }
+
   /* No prefix index on multi-value field */
   if (!index_field->m_is_multi_value &&
       (DATA_LARGE_MTYPE(col_type) ||
@@ -2717,6 +2726,7 @@ static void innobase_create_index_def(const TABLE *altered_table,
     index. */
     ut_ad(!(key->key_part[0].key_part_flag & HA_REVERSE_SORT));
     index_def->m_fields[0].m_is_ascending = true;
+	index_def->m_fields[0].null_order = 0;
 
     if (!key->key_part[0].field->stored_in_db &&
         key->key_part[0].field->gcol_info) {
@@ -3134,6 +3144,7 @@ index for FTS index */
     index_def->m_fields->m_col_no = fts_doc_id_col;
     index_def->m_fields->m_prefix_len = 0;
     index_def->m_fields->m_is_ascending = true;
+	index_def->m_fields->null_order = 0;
     index_def->m_fields->m_is_v_col = false;
     index_def->m_ind_type = DICT_UNIQUE;
     ut_ad(!rebuild || !add_fts_doc_id ||

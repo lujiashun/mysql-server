@@ -168,7 +168,7 @@ static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
   // Create primary key and add it the key list.
   List<Key_part_spec> key_parts;
   Key_part_spec *key_part_spec = new (thd->mem_root)
-      Key_part_spec({gipk_column_name, strlen(gipk_column_name)}, 0, ORDER_ASC);
+      Key_part_spec({gipk_column_name, strlen(gipk_column_name)}, 0, ORDER_ASC, NULL_ORDER_NOT_RELEVANT);
   if (key_part_spec == nullptr || key_parts.push_back(key_part_spec))
     return true;  // OOM
 

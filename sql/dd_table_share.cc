@@ -1236,6 +1236,10 @@ static void fill_index_element_from_dd(TABLE_SHARE *share,
   if (idx_elem_obj->order() == dd::Index_element::ORDER_DESC)
     keypart->key_part_flag |= HA_REVERSE_SORT;
 
+  if (idx_elem_obj->null_order() == dd::Index_element::NULL_ORDER_UNDEF)
+    keypart->key_part_flag |= HA_NO_NULL_SORT;
+  else if (idx_elem_obj->null_order() == dd::Index_element::NULL_ORDER_LAST)
+    keypart->key_part_flag |= HA_NULL_SORT_LAST;
   // key_part->field=   (Field*) 0; // Will be fixed later
 }
 

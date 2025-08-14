@@ -218,7 +218,7 @@ dict_index_t *create_index(trx_t *trx, dict_table_t *table,
       name = table->get_col_name(ifield->m_col_no);
     }
 
-    index->add_field(name, ifield->m_prefix_len, ifield->m_is_ascending);
+    index->add_field(name, ifield->m_prefix_len, ifield->m_is_ascending, ifield->null_order);
   }
 
   /* Create B-tree */

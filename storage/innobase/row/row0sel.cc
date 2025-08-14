@@ -155,7 +155,7 @@ static bool row_sel_sec_rec_is_for_blob(
                                     (const char *)buf);
 
   /* We are testing for equality; ASC/DESC does not matter. */
-  return (!cmp_data_data(mtype, prtype, true, buf, len, sec_field, sec_len));
+  return (!cmp_data_data(mtype, prtype, true, 0, buf, len, sec_field, sec_len));
 }
 
 /** Returns true if the user-defined column values in a secondary index record
@@ -329,7 +329,7 @@ static dberr_t row_sel_sec_rec_is_for_clust_rec(
     } else {
       /* We are testing for equality; ASC/DESC does not
       matter */
-      if (0 != cmp_data_data(col->mtype, col->prtype, true, clust_field, len,
+      if (0 != cmp_data_data(col->mtype, col->prtype, true, 0, clust_field, len,
                              sec_field, sec_len)) {
         is_equal = false;
         goto func_exit;

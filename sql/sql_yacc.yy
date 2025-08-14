@@ -1512,6 +1512,8 @@ void warn_on_deprecated_user_defined_collation(
 %type <order_direction>
         ordering_direction opt_ordering_direction
 
+%type <null_order_direction>
+        null_position opt_null_position
 /*
   Bit field of MYSQL_START_TRANS_OPT_* flags.
 */
@@ -7790,14 +7792,14 @@ reference_list:
           reference_list ',' ident
           {
             $$= $1;
-            auto key= NEW_PTN Key_part_spec(to_lex_cstring($3), 0, ORDER_ASC);
+            auto key= NEW_PTN Key_part_spec(to_lex_cstring($3), 0, ORDER_ASC,NULL_ORDER_NOT_RELEVANT );
             if (key == NULL || $$->push_back(key))
               MYSQL_YYABORT;
           }
         | ident
           {
             $$= NEW_PTN List<Key_part_spec>;
-            auto key= NEW_PTN Key_part_spec(to_lex_cstring($1), 0, ORDER_ASC);
+            auto key= NEW_PTN Key_part_spec(to_lex_cstring($1), 0, ORDER_ASC,NULL_ORDER_NOT_RELEVANT);
             if ($$ == NULL || key == NULL || $$->push_back(key))
               MYSQL_YYABORT;
           }
@@ -8040,13 +8042,13 @@ key_list:
         ;
 
 key_part:
-          ident opt_ordering_direction
+          ident opt_ordering_direction opt_null_position
           {
-            $$= NEW_PTN PT_key_part_specification(to_lex_cstring($1), $2, 0);
+            $$= NEW_PTN PT_key_part_specification(to_lex_cstring($1), $2, 0, $3);
             if ($$ == NULL)
               MYSQL_YYABORT;
           }
-        | ident '(' NUM ')' opt_ordering_direction
+        | ident '(' NUM ')' opt_ordering_direction opt_null_position
           {
             int key_part_length= atoi($3.str);
             if (!key_part_length)
@@ -8054,7 +8056,7 @@ key_part:
               my_error(ER_KEY_PART_0, MYF(0), $1.str);
             }
             $$= NEW_PTN PT_key_part_specification(to_lex_cstring($1), $5,
-                                                  key_part_length);
+                                                  key_part_length, $6);
             if ($$ == NULL)
               MYSQL_YYABORT; /* purecov: deadcode */
           }
@@ -8078,9 +8080,9 @@ key_list_with_expression:
 
 key_part_with_expression:
           key_part
-        | '(' expr ')' opt_ordering_direction
+        | '(' expr ')' opt_ordering_direction opt_null_position
           {
-            $$= NEW_PTN PT_key_part_specification($2, $4);
+            $$= NEW_PTN PT_key_part_specification($2, $4, $5);
             if ($$ == NULL)
               MYSQL_YYABORT;
           }
@@ -12602,6 +12604,15 @@ ordering_direction:
           ASC         { $$= ORDER_ASC; }
         | DESC        { $$= ORDER_DESC; }
         ;
+
+opt_null_position:
+          %empty { $$= NULL_ORDER_NOT_RELEVANT;}
+        | NULL_SYM null_position  { $$= $2;}
+        ;
+
+null_position:
+        FIRST_SYM {$$= NULL_ORDER_FIRST;}
+        | LAST_SYM {$$= NULL_ORDER_LAST;}
 
 opt_limit_clause:
           %empty { $$= NULL; }

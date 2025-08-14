@@ -2050,7 +2050,7 @@ class PT_key_part_specification : public Parse_tree_node {
     @param expression The expression to index.
     @param order The direction of the index.
   */
-  PT_key_part_specification(Item *expression, enum_order order);
+  PT_key_part_specification(Item *expression, enum_order order, enum_null_order null_order);
 
   /**
     Constructor for a "normal" key part. That is a key part that points to a
@@ -2062,7 +2062,7 @@ class PT_key_part_specification : public Parse_tree_node {
            index, or zero if it should index the entire column.
   */
   PT_key_part_specification(const LEX_CSTRING &column_name, enum_order order,
-                            int prefix_length);
+                            int prefix_length,enum_null_order null_order);
 
   /**
     Contextualize this key part specification. This will also call itemize on
@@ -2092,6 +2092,9 @@ class PT_key_part_specification : public Parse_tree_node {
              direction.
   */
   enum_order get_order() const { return m_order; }
+
+  //
+  enum_null_order get_null_order() {return m_null_order;}
 
   /**
     @retval true if the user explicitly specified a direction (asc/desc).
@@ -2134,6 +2137,9 @@ class PT_key_part_specification : public Parse_tree_node {
 
   /// The direction of the index.
   enum_order m_order;
+
+  ///
+  enum_null_order m_null_order;
 
   /// The name of the column that this key part indexes.
   LEX_CSTRING m_column_name;

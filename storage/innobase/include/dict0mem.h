@@ -908,6 +908,7 @@ struct dict_field_t {
                              column if smaller than
                              DICT_ANTELOPE_MAX_INDEX_COL_LEN */
   unsigned is_ascending : 1; /*!< 0=DESC, 1=ASC */
+  unsigned null_order:2;
 
   uint16_t get_phy_pos() const {
     if (prefix_len != 0) {
@@ -1467,7 +1468,7 @@ struct dict_index_t {
   @param[in] prefix_len 0 or the column prefix length in a MySQL index
                           like INDEX (textcol(25))
   @param[in] is_ascending       true=ASC, false=DESC */
-  void add_field(const char *name_arg, ulint prefix_len, bool is_ascending) {
+  void add_field(const char *name_arg, ulint prefix_len, bool is_ascending, int null_order) {
     dict_field_t *field;
 
     ut_ad(magic_n == DICT_INDEX_MAGIC_N);
@@ -1479,6 +1480,7 @@ struct dict_index_t {
     field->name = name_arg;
     field->prefix_len = (unsigned int)prefix_len;
     field->is_ascending = is_ascending;
+	field->null_order = null_order;
   }
 
   /** Gets the nth physical pos field.

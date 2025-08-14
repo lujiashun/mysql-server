@@ -84,6 +84,9 @@ bool Index_element_impl::restore_attributes(const Raw_record &r) {
   m_order =
       (enum_index_element_order)r.read_int(Index_column_usage::FIELD_ORDER);
 
+  m_null_order = 
+      (enum_index_element_null_order)r.read_int(Index_column_usage::FIELD_NULL_ORDER);
+
   m_column = m_index->table_impl().get_column(
       r.read_ref_id(Index_column_usage::FIELD_COLUMN_ID));
 
@@ -109,12 +112,13 @@ bool Index_element_impl::store_attributes(Raw_record *r) {
          r->store(Index_column_usage::FIELD_LENGTH, m_length,
                   m_length == (uint)-1) ||
          r->store(Index_column_usage::FIELD_HIDDEN, m_hidden) ||
-         r->store(Index_column_usage::FIELD_ORDER, m_order);
+         r->store(Index_column_usage::FIELD_ORDER, m_order) ||
+         r->store(Index_column_usage::FIELD_NULL_ORDER, m_null_order);
 }
 
 ///////////////////////////////////////////////////////////////////////////
 
-static_assert(Index_column_usage::NUMBER_OF_FIELDS == 6,
+static_assert(Index_column_usage::NUMBER_OF_FIELDS == 7,
               "Index_column_usage definition has changed, check if serialize() "
               "and deserialize() need to be updated!");
 void Index_element_impl::serialize(Sdi_wcontext *, Sdi_writer *w) const {
@@ -122,6 +126,7 @@ void Index_element_impl::serialize(Sdi_wcontext *, Sdi_writer *w) const {
   write(w, m_ordinal_position, STRING_WITH_LEN("ordinal_position"));
   write(w, m_length, STRING_WITH_LEN("length"));
   write_enum(w, m_order, STRING_WITH_LEN("order"));
+  write_enum(w, m_null_order,STRING_WITH_LEN("null_order"));
   write(w, m_hidden, STRING_WITH_LEN("hidden"));
   write_opx_reference(w, m_column, STRING_WITH_LEN("column_opx"));
   w->EndObject();
@@ -133,6 +138,7 @@ bool Index_element_impl::deserialize(Sdi_rcontext *rctx, const RJ_Value &val) {
   read(&m_ordinal_position, val, "ordinal_position");
   read(&m_length, val, "length");
   read_enum(&m_order, val, "order");
+  read_enum(&m_null_order,val, "null_order");
   read(&m_hidden, val, "hidden");
   read_opx_reference(rctx, &m_column, val, "column_opx");
   return false;
@@ -148,6 +154,7 @@ void Index_element_impl::debug_print(String_type &outb) const {
      << "m_ordinal_position: " << m_ordinal_position << "; "
      << "m_length: " << m_length << "; "
      << "m_order: " << m_order << "; "
+     << "m_null_order" << m_null_order << "; "
      << "m_hidden: " << m_hidden;
 
   ss << " }";
@@ -206,6 +213,7 @@ Index_element_impl::Index_element_impl(const Index_element_impl &src,
       m_ordinal_position(src.m_ordinal_position),
       m_length(src.m_length),
       m_order(src.m_order),
+      m_null_order(src.m_null_order),
       m_hidden(src.m_hidden),
       m_index(parent),
       m_column(column) {}

@@ -92,6 +92,7 @@ struct Index_field {
 
   /** true=ASC, false=DESC */
   bool m_is_ascending{};
+  int null_order;
 };
 
 /** Definition of an index being created */

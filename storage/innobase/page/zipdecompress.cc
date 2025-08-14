@@ -285,7 +285,7 @@ static dict_index_t *page_zip_fields_decode(const byte *buf, const byte *end,
 
     /* The is_ascending flag does not matter during decompression,
     because we do not compare for "less than" or "greater than" */
-    dict_index_add_col(index, table, table->get_col(i), 0, true);
+    dict_index_add_col(index, table, table->get_col(i), 0, true, 0);
   }
 
   val = *b++;

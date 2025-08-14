@@ -572,6 +572,10 @@ constexpr const ulong HA_INDEX_USES_SECONDARY_ENGINE_ATTRIBUTE{1UL << 21};
 #define HA_END_SPACE_ARE_EQUAL 512
 #define HA_BIT_PART 1024
 
+#define HA_NULL_SORT_LAST  2048
+#define HA_NO_NULL_SORT    4096
+
+
 /*
   Flags for HA_CREATE_INFO::table_options and TABLE_SHARE::db_create_options
   TABLE_SHARE::db_options_in_use bitmaps.

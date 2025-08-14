@@ -55,6 +55,7 @@ class Index_element_impl : public Weak_object_impl, public Index_element {
       : m_ordinal_position(0),
         m_length(-1),
         m_order(Index_element::ORDER_ASC),
+        m_null_order(Index_element::NULL_ORDER_UNDEF),
         m_hidden(false),
         m_index(nullptr),
         m_column(nullptr) {}
@@ -63,6 +64,7 @@ class Index_element_impl : public Weak_object_impl, public Index_element {
       : m_ordinal_position(0),
         m_length(-1),
         m_order(Index_element::ORDER_ASC),
+        m_null_order(Index_element::NULL_ORDER_UNDEF),
         m_hidden(false),
         m_index(index),
         m_column(column) {}
@@ -142,6 +144,10 @@ class Index_element_impl : public Weak_object_impl, public Index_element {
 
   void set_order(enum_index_element_order order) override { m_order = order; }
 
+  enum_index_element_null_order null_order() const override {return m_null_order; }
+
+  void set_null_order(enum_index_element_null_order null_order) override { m_null_order = null_order; }
+
   bool is_prefix() const override;
 
  public:
@@ -165,6 +171,7 @@ class Index_element_impl : public Weak_object_impl, public Index_element {
   uint m_length;
 
   enum_index_element_order m_order;
+  enum_index_element_null_order m_null_order;
 
   bool m_hidden;
 

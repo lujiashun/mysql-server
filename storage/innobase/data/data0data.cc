@@ -85,7 +85,7 @@ bool dtuple_coll_eq(const dtuple_t *tuple1, const dtuple_t *tuple2) {
       cmp = cmp_multi_value_dfield_dfield(field1, field2);
     } else {
       /* Equality comparison does not care about ASC/DESC. */
-      cmp = cmp_dfield_dfield(field1, field2, true);
+      cmp = cmp_dfield_dfield(field1, field2, true, 0);
     }
   }
 
@@ -849,7 +849,7 @@ bool multi_value_data::has(const dtype_t *type, const byte *data,
 bool multi_value_data::has(ulint mtype, ulint prtype, const byte *data,
                            uint64_t len) const {
   for (uint32_t i = 0; i < num_v; ++i) {
-    if (cmp_data_data(mtype, prtype, true,
+    if (cmp_data_data(mtype, prtype, true, 0,
                       reinterpret_cast<const byte *>(datap[i]), data_len[i],
                       data, len) == 0) {
       return (true);

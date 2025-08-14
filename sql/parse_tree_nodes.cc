@@ -665,13 +665,14 @@ bool PT_option_value_no_option_type_password::contextualize(Parse_context *pc) {
 }
 
 PT_key_part_specification::PT_key_part_specification(Item *expression,
-                                                     enum_order order)
-    : m_expression(expression), m_order(order) {}
+                                                     enum_order order, enum_null_order null_order)
+    : m_expression(expression), m_order(order), m_null_order(null_order) {}
 
 PT_key_part_specification::PT_key_part_specification(
-    const LEX_CSTRING &column_name, enum_order order, int prefix_length)
+    const LEX_CSTRING &column_name, enum_order order, int prefix_length, enum_null_order null_order)
     : m_expression(nullptr),
       m_order(order),
+      m_null_order(null_order),
       m_column_name(column_name),
       m_prefix_length(prefix_length) {}
 
@@ -1728,10 +1729,10 @@ static bool setup_index(keytype key_type, const LEX_STRING name,
     Key_part_spec *spec;
     if (kp.has_expression()) {
       spec =
-          new (pc->mem_root) Key_part_spec(kp.get_expression(), kp.get_order());
+          new (pc->mem_root) Key_part_spec(kp.get_expression(), kp.get_order(),kp.get_null_order());
     } else {
       spec = new (pc->mem_root) Key_part_spec(
-          kp.get_column_name(), kp.get_prefix_length(), kp.get_order());
+          kp.get_column_name(), kp.get_prefix_length(), kp.get_order(),kp.get_null_order());
     }
     if (spec == nullptr || cols.push_back(spec)) {
       return true; /* purecov: deadcode */
@@ -1867,7 +1868,7 @@ bool PT_foreign_key_definition::contextualize(Table_ddl_parse_context *pc) {
     if (kp.contextualize(pc)) return true;
 
     Key_part_spec *spec = new (pc->mem_root) Key_part_spec(
-        kp.get_column_name(), kp.get_prefix_length(), kp.get_order());
+        kp.get_column_name(), kp.get_prefix_length(), kp.get_order(), kp.get_null_order());
     if (spec == nullptr || cols.push_back(spec)) {
       return true; /* purecov: deadcode */
     }

@@ -720,8 +720,8 @@ dict_index_t *dict_sdi_create_idx_in_mem(space_id_t space, bool space_discarded,
                             DICT_CLUSTERED | DICT_UNIQUE | DICT_SDI, 2);
   ut_ad(temp_index);
 
-  temp_index->add_field("type", 0, true);
-  temp_index->add_field("id", 0, true);
+  temp_index->add_field("type", 0, true, 0);
+  temp_index->add_field("id", 0, true, 0);
 
   temp_index->table = table;
 

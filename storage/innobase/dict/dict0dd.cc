@@ -2854,6 +2854,15 @@ template const dict_index_t *dd_find_index<dd::Partition_index>(
       is_asc = false;
     }
 
+    int null_order = 0;
+	if (!(key_part->key_part_flag & HA_NO_NULL_SORT )) {
+      if (!(key_part->key_part_flag & HA_NULL_SORT_LAST)) {
+        null_order = 1;
+      } else {
+        null_order = 2;
+      }
+	}
+
     if (key.flags & HA_SPATIAL) {
       prefix_len = 0;
     } else if (key.flags & HA_FULLTEXT) {
@@ -2899,7 +2908,7 @@ template const dict_index_t *dd_find_index<dd::Partition_index>(
     }
 
     col->is_visible = !field->is_hidden_by_system();
-    dict_index_add_col(index, table, col, prefix_len, is_asc);
+    dict_index_add_col(index, table, col, prefix_len, is_asc, null_order);
   }
 
   ut_ad(((key.flags & HA_FULLTEXT) == HA_FULLTEXT) ==
@@ -3137,7 +3146,7 @@ inline int dd_fill_dict_index(const dd::Table &dd_table, const TABLE *m_form,
         dict_index_t *doc_id_index;
         doc_id_index = dict_mem_index_create(
             m_table->name.m_name, FTS_DOC_ID_INDEX_NAME, 0, DICT_UNIQUE, 1);
-        doc_id_index->add_field(FTS_DOC_ID_COL_NAME, 0, true);
+        doc_id_index->add_field(FTS_DOC_ID_COL_NAME, 0, true, 0);
 
         dberr_t new_err = dict_index_add_to_cache(m_table, doc_id_index,
                                                   doc_id_index->page, false);

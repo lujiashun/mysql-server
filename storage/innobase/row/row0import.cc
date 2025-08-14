@@ -1798,7 +1798,7 @@ dberr_t row_import::add_instant_dropped_columns(dict_table_t *target_table) {
       /* Physical position must have already been set */
       ut_ad(col->get_phy_pos() != UINT32_UNDEFINED);
 
-      dict_index_add_col(index, m_table, col, 0, true);
+      dict_index_add_col(index, m_table, col, 0, true,0);
 
       index->n_total_fields++;
     }

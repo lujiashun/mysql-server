@@ -621,7 +621,7 @@ static bool row_vers_non_vc_index_entry_match(dict_index_t *index,
       const dfield_t *field1 = dtuple_get_nth_field(ientry1, i);
       const dfield_t *field2 = dtuple_get_nth_field(ientry2, i);
 
-      if (cmp_dfield_dfield(field1, field2, ind_field->is_ascending) != 0) {
+      if (cmp_dfield_dfield(field1, field2, ind_field->is_ascending,ind_field->null_order) != 0) {
         ret = false;
       }
     }
@@ -878,7 +878,7 @@ static bool row_vers_vc_matches_cluster(
             (dfield_is_multi_value(field2) &&
              cmp_multi_value_dfield_dfield(field2, field1) != 0) ||
             (!dfield_is_multi_value(field2) &&
-             cmp_dfield_dfield(field2, field1, ind_field->is_ascending) != 0)) {
+             cmp_dfield_dfield(field2, field1, ind_field->is_ascending, ind_field->null_order) != 0)) {
           if (v_heap) {
             dtuple_dup_v_fld(*vrow, v_heap);
           }

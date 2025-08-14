@@ -63,6 +63,8 @@ enum fk_match_opt {
 
 enum enum_order : int { ORDER_NOT_RELEVANT = 1, ORDER_ASC, ORDER_DESC };
 
+enum enum_null_order : int { NULL_ORDER_NOT_RELEVANT = 0, NULL_ORDER_FIRST, NULL_ORDER_LAST};
+
 class KEY_CREATE_INFO {
  public:
   enum ha_key_alg algorithm = HA_KEY_ALG_SE_SPECIFIC;
@@ -88,25 +90,31 @@ extern KEY_CREATE_INFO default_key_create_info;
 
 class Key_part_spec {
  public:
-  Key_part_spec(Item *expression, enum_order order)
+  Key_part_spec(Item *expression, enum_order order, enum_null_order null_order)
       : m_is_ascending((order == ORDER_DESC) ? false : true),
+        m_is_null_last((null_order == NULL_ORDER_LAST) ? true : false),
         m_is_explicit(order != ORDER_NOT_RELEVANT),
+        m_is_null_explicit(null_order != NULL_ORDER_NOT_RELEVANT),
         m_field_name(nullptr),
         m_prefix_length(0),
         m_expression(expression),
         m_has_expression(true) {}
 
-  Key_part_spec(const char *column_name, Item *expression, enum_order order)
+  Key_part_spec(const char *column_name, Item *expression, enum_order order, enum_null_order null_order)
       : m_is_ascending((order == ORDER_DESC) ? false : true),
+        m_is_null_last((null_order == NULL_ORDER_LAST) ? true : false),
         m_is_explicit(order != ORDER_NOT_RELEVANT),
+        m_is_null_explicit(null_order != NULL_ORDER_NOT_RELEVANT),
         m_field_name(column_name),
         m_prefix_length(0),
         m_expression(expression),
         m_has_expression(true) {}
 
-  Key_part_spec(LEX_CSTRING column_name, uint prefix_length, enum_order order)
+  Key_part_spec(LEX_CSTRING column_name, uint prefix_length, enum_order order,enum_null_order null_order)
       : m_is_ascending((order == ORDER_DESC) ? false : true),
+        m_is_null_last((null_order == NULL_ORDER_LAST) ? true : false),
         m_is_explicit(order != ORDER_NOT_RELEVANT),
+        m_is_null_explicit(null_order != NULL_ORDER_NOT_RELEVANT),
         m_field_name(column_name.str),
         m_prefix_length(prefix_length),
         m_expression(nullptr),
@@ -141,12 +149,16 @@ class Key_part_spec {
   */
   bool is_ascending() const { return m_is_ascending; }
 
+  bool is_null_last() const { return m_is_null_last;}
+
   /**
     @retval true  if the user explicitly specified the index direction when
                   creating the index.
     @retval false if the user didn't specify the index direction.
   */
   bool is_explicit() const { return m_is_explicit; }
+
+  bool is_null_explicit() const { return m_is_null_explicit;}
 
   /**
     Resolve the expression that this key part contains. Should only be called
@@ -182,9 +194,15 @@ class Key_part_spec {
   /// true <=> ascending, false <=> descending.
   const bool m_is_ascending;
 
+  //
+  const bool m_is_null_last;
+
   /// true <=> ASC/DESC is explicitly specified, false <=> implicit ASC
   const bool m_is_explicit;
 
+  //
+  const bool m_is_null_explicit;
+  
   /// The name of the column that this key part points to.
   const char *m_field_name;
 

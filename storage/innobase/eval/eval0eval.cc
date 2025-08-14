@@ -142,7 +142,7 @@ static inline bool eval_cmp_like(que_node_t *arg1, /* !< in: left operand */
                                           que_node_get_val(arg4)));
     case IB_LIKE_EXACT:
       return (!cmp_dfield_dfield(que_node_get_val(arg1), que_node_get_val(arg2),
-                                 true));
+                                 true, 0));
   }
 
   ut_error;
@@ -171,7 +171,7 @@ bool eval_cmp(func_node_t *cmp_node) /*!< in: comparison node */
     case PARS_NE_TOKEN:
     case PARS_GE_TOKEN:
       res = cmp_dfield_dfield(que_node_get_val(arg1), que_node_get_val(arg2),
-                              true);
+                              true, 0);
 
       switch (cmp_node->func) {
         case '<':

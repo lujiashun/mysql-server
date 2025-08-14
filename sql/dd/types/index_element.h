@@ -48,6 +48,7 @@ class Index_element : virtual public Weak_object {
 
  public:
   enum enum_index_element_order { ORDER_UNDEF = 1, ORDER_ASC, ORDER_DESC };
+  enum enum_index_element_null_order { NULL_ORDER_UNDEF = 0, NULL_ORDER_FIRST, NULL_ORDER_LAST };
 
  public:
   ~Index_element() override = default;
@@ -89,6 +90,9 @@ class Index_element : virtual public Weak_object {
 
   virtual enum_index_element_order order() const = 0;
   virtual void set_order(enum_index_element_order order) = 0;
+  // null order
+  virtual enum_index_element_null_order null_order() const = 0;
+  virtual void set_null_order(enum_index_element_null_order null_order) = 0;
 
   /////////////////////////////////////////////////////////////////////////
   // hidden.

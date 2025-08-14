@@ -44,6 +44,6 @@ external tools. */
 @param[in]      prefix_len      column prefix length
 @param[in]      is_ascending    true=ASC, false=DESC */
 void dict_index_add_col(dict_index_t *index, const dict_table_t *table,
-                        dict_col_t *col, ulint prefix_len, bool is_ascending);
+                        dict_col_t *col, ulint prefix_len, bool is_ascending, int null_order);
 
 #endif

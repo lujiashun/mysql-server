@@ -908,6 +908,12 @@ static void fill_dd_index_elements_from_key_parts(
                             ? Index_element::ORDER_DESC
                             : Index_element::ORDER_ASC);
 
+    if (key_part->key_part_flag & HA_NO_NULL_SORT) {
+        idx_elem->set_null_order(Index_element::NULL_ORDER_UNDEF);
+    } else {
+        idx_elem->set_null_order(key_part->key_part_flag & HA_NULL_SORT_LAST ? Index_element::NULL_ORDER_LAST : Index_element::NULL_ORDER_FIRST );
+    }
+
     //
     // Set index order
     //

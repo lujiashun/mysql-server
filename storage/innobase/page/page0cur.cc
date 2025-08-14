@@ -272,7 +272,7 @@ static bool page_cur_rec_field_extends(const dtuple_t *tuple, const rec_t *rec,
         not interested in what the nonzero return value actually
         is. */
         &&
-        !cmp_data_data(type->mtype, type->prtype, true, dfield_get_data(dfield),
+        !cmp_data_data(type->mtype, type->prtype, true, 0, dfield_get_data(dfield),
                        dfield_get_len(dfield), rec_f, dfield_get_len(dfield))) {
       return true;
     }

@@ -462,6 +462,7 @@ dict_index_t *FTS::create_index(dict_index_t *index, dict_table_t *table,
   field->name = nullptr;
   field->prefix_len = 0;
   field->is_ascending = true;
+  field->null_order = 0;
 
   field->col = static_cast<dict_col_t *>(
       mem_heap_alloc(new_index->heap, sizeof(dict_col_t)));
@@ -483,6 +484,7 @@ dict_index_t *FTS::create_index(dict_index_t *index, dict_table_t *table,
   field->name = nullptr;
   field->prefix_len = 0;
   field->is_ascending = true;
+  field->null_order = 0;
 
   field->col = static_cast<dict_col_t *>(
       mem_heap_alloc(new_index->heap, sizeof(dict_col_t)));
@@ -530,6 +532,7 @@ dict_index_t *FTS::create_index(dict_index_t *index, dict_table_t *table,
   field->name = nullptr;
   field->prefix_len = 0;
   field->is_ascending = true;
+  field->null_order = 0;
 
   field->col = static_cast<dict_col_t *>(
       mem_heap_alloc(new_index->heap, sizeof(dict_col_t)));

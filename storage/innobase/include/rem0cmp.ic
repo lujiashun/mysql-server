@@ -43,7 +43,7 @@ this program; if not, write to the Free Software Foundation, Inc.,
 @retval negative if dfield1 is less than dfield2
 @retval positive if dfield1 is greater than dfield2 */
 static inline int cmp_dfield_dfield(const dfield_t *dfield1,
-                                    const dfield_t *dfield2, bool is_asc) {
+                                    const dfield_t *dfield2, bool is_asc , int null_order) {
   const dtype_t *type;
 
   /* The multi-value array data is not expected, however, if it's one
@@ -59,7 +59,7 @@ static inline int cmp_dfield_dfield(const dfield_t *dfield1,
   type = dfield_get_type(dfield1);
 
   return (cmp_data_data(
-      type->mtype, type->prtype, is_asc, (const byte *)dfield_get_data(dfield1),
+      type->mtype, type->prtype, is_asc, null_order, (const byte *)dfield_get_data(dfield1),
       dfield_get_len(dfield1), (const byte *)dfield_get_data(dfield2),
       dfield_get_len(dfield2)));
 }

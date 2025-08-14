@@ -5130,6 +5130,11 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
   key_part_info->fieldnr = field;
   key_part_info->offset = static_cast<uint16>(sql_field->offset);
   key_part_info->key_part_flag |= column->is_ascending() ? 0 : HA_REVERSE_SORT;
+  if (column->is_null_explicit()) {
+    key_part_info->key_part_flag |=  column->is_null_last() ? HA_NULL_SORT_LAST: 0;
+  } else {
+    key_part_info->key_part_flag |=  HA_NO_NULL_SORT;
+  }
 
   size_t key_part_length = sql_field->key_length();
 
@@ -15029,12 +15034,24 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
                   key_part->field->is_array())
                      ? ORDER_NOT_RELEVANT
                      : ORDER_ASC);
+
+      // null_order
+      enum_null_order null_order = NULL_ORDER_NOT_RELEVANT;
+      if (!(key_part->key_part_flag & HA_NO_NULL_SORT)) {
+        if (key_part->key_part_flag & HA_NULL_SORT_LAST) {
+          null_order = NULL_ORDER_LAST;
+        } else {
+          null_order = NULL_ORDER_FIRST;
+        }
+      } 
+      //
+
       if (key_part->field->is_field_for_functional_index()) {
         key_parts.push_back(new (thd->mem_root) Key_part_spec(
-            cfield->field_name, key_part->field->gcol_info->expr_item, order));
+            cfield->field_name, key_part->field->gcol_info->expr_item, order,null_order));
       } else {
         key_parts.push_back(new (thd->mem_root) Key_part_spec(
-            to_lex_cstring(cfield->field_name), key_part_length, order));
+            to_lex_cstring(cfield->field_name), key_part_length, order,null_order));
       }
     }
     if (key_parts.elements) {
